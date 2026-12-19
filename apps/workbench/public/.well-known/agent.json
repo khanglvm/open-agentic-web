@@ -1,0 +1,37 @@
+{
+  "protocol": "open-agentic-web/0.3",
+  "a2aVersion": "0.2",
+  "id": "meshpage_coordinator",
+  "name": "MeshPage Workbench",
+  "description": "Browser-native Open Agentic Web protocol workbench, MVP Profile 0.3 spec conformance inspector, and verifiable Ed25519 micro-agent mesh.",
+  "url": "https://khanglvm.github.io/open-agentic-web/",
+  "manifestUrl": "https://khanglvm.github.io/open-agentic-web/agent-manifest.json",
+  "networkUrl": "https://khanglvm.github.io/open-agentic-web/meshpage_workbench.network.json",
+  "actionBridgeUrl": "https://khanglvm.github.io/open-agentic-web/bridge/action-bridge.html",
+  "provider": {
+    "name": "Khang Le",
+    "repository": "https://github.com/khanglvm/open-agentic-web"
+  },
+  "capabilities": [
+    {
+      "name": "get_workbench_state",
+      "effect": "read",
+      "description": "Inspect live browser micro-agents, policy scopes, and sealed receipts."
+    },
+    {
+      "name": "audit_manifest_spec",
+      "effect": "read",
+      "description": "Validate any Open Agentic Web MVP Profile 0.3 site against 14 static conformance checks."
+    },
+    {
+      "name": "stage_policy_rule",
+      "effect": "write",
+      "description": "Stage a reversible scoped permission grant with explicit sly_data allowlists."
+    },
+    {
+      "name": "seal_signed_receipt",
+      "effect": "irreversible",
+      "description": "Sign and append an Ed25519 + SHA-256 verifiable execution receipt after visitor confirmation."
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "open-agentic-web",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @meshpage/workbench dev",
+    "build": "pnpm --filter @khanglvm/oaw-kit build && pnpm --filter @meshpage/workbench build",
+    "test": "pnpm --filter @khanglvm/oaw-kit test",
+    "test:e2e": "pnpm --filter @meshpage/workbench test:e2e",
+    "typecheck": "pnpm --filter @khanglvm/oaw-kit typecheck && pnpm --filter @meshpage/workbench typecheck"
+  }
+}

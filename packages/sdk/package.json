@@ -1,0 +1,29 @@
+{
+  "name": "@khanglvm/oaw-kit",
+  "version": "1.0.0",
+  "description": "Zero-dependency TypeScript SDK for Open Agentic Web MVP Profile 0.3 discovery, WebCrypto Ed25519 capability attestations, scoped permissions, cross-context JSON-RPC/A2A transport, and conformance validation.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}

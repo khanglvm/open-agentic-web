@@ -1,0 +1,9 @@
+MeshPage & @khanglvm/oaw-kit
+Copyright (c) 2026 Khang Le (MIT License)
+
+This distribution bundles the unmodified Open Agentic Web MVP Profile 0.3
+reference browser runtime under apps/workbench/public/runtime/ and
+apps/workbench/public/bridge/action-bridge.html, licensed under the
+Apache License, Version 2.0 by Cognizant AI Lab
+(https://github.com/cognizant-ai-labs/agentic-web).
+See apps/workbench/public/runtime/LICENSE.txt for the full Apache-2.0 text.

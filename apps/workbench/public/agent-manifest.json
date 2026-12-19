@@ -1,0 +1,86 @@
+{
+  "brand": "MeshPage Workbench",
+  "networks": [
+    {
+      "name": "meshpage_workbench",
+      "front_man": "meshpage_coordinator",
+      "hocon": "./meshpage_workbench.network.json",
+      "description": "Audit Open Agentic Web manifests and networks, inspect scoped permissions and sly_data isolation, and seal Ed25519 execution receipts in the browser.",
+      "tags": [
+        "agentified-website",
+        "protocol-workbench",
+        "conformance",
+        "verifiable-receipts"
+      ],
+      "sample_queries": [
+        "Inspect the current workbench state and list the active browser micro-agents.",
+        "Audit the MeshPage manifest and network against MVP Profile 0.3 rules.",
+        "Stage a scoped permission rule for audit_scope with a budget of 5 calls.",
+        "Seal a signed execution receipt for the current audit run.",
+        "Ask Agent Customs to inspect this site's published network."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://montbaga.github.io"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only approved partner origins listed in allowed_peers after visitor consent, plus local site actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "meshpage_workbench",
+    "front_man": "meshpage_coordinator",
+    "available": false,
+    "reason": "Static GitHub Pages deployment; cross-origin peers call MeshPage through the browser Action Bridge."
+  },
+  "theme": {
+    "primary": "#1d4ed8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "meshpage_workbench",
+        "front_man": "meshpage_coordinator",
+        "aliases": [
+          "meshpage_workbench",
+          "meshpage_coordinator"
+        ],
+        "url": "meshpage_workbench"
+      }
+    ],
+    "imports": [
+      "agent_customs"
+    ],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_workbench_state",
+      "audit_manifest_spec",
+      "stage_policy_rule",
+      "seal_signed_receipt"
+    ]
+  }
+}

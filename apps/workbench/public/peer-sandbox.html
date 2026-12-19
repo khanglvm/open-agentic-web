@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>MeshPage Isolated Iframe Peer</title>
+  </head>
+  <body>
+    <script type="module">
+      // Isolated sandboxed iframe micro-agent.
+      // Generates its own WebCrypto Ed25519 key pair inside the sandboxed frame,
+      // announces a signed Agent Card over postMessage, enforces replay nonces and
+      // deny-by-default sly_data filtering, and returns Ed25519-signed execution receipts.
+      const encoder = new TextEncoder();
+
+      function canonicalJson(value) {
+        if (value === null || typeof value !== "object") return JSON.stringify(value);
+        if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+        const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
+        return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+      }
+
+      function toBase64Url(bytes) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      }
+
+      async function sha256Hex(text) {
+        const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      async function createIdentity() {
+        try {
+          const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+          const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+          const fp = (await sha256Hex(canonicalJson({ crv: jwk.crv, kty: jwk.kty, x: jwk.x }))).slice(0, 16);
+          return { algorithm: "Ed25519", privateKey: pair.privateKey, publicKeyJwk: jwk, fingerprint: fp };
+        } catch {
+          const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+          const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+          const fp = (await sha256Hex(canonicalJson({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y }))).slice(0, 16);
+          return { algorithm: "ECDSA-P256", privateKey: pair.privateKey, publicKeyJwk: jwk, fingerprint: fp };
+        }
+      }
+
+      async function signObj(identity, payload) {
+        const bytes = encoder.encode(canonicalJson(payload));
+        const algo = identity.algorithm === "Ed25519" ? { name: "Ed25519" } : { name: "ECDSA", hash: { name: "SHA-256" } };
+        const sig = await crypto.subtle.sign(algo, identity.privateKey, bytes);
+        return toBase64Url(new Uint8Array(sig));
+      }
+
+      const identity = await createIdentity();
+      const seenNonces = new Set();
+
+      const card = {
+        id: "sandbox_iframe_peer",
+        name: "Sandboxed Peer Verifier",
+        role: "Isolated iframe cross-context attestation peer",
+        version: "1.0.0",
+        description: "Runs inside a sandboxed iframe with its own Ed25519 identity to independently verify artifact digests and policy claims.",
+        origin: location.origin === "null" ? "sandbox://iframe-opaque-origin" : location.origin,
+        manifestUrl: new URL("./agent-manifest.json", location.href).href,
+        networkName: "meshpage_workbench",
+        runtimeContext: "iframe",
+        publicKeyJwk: identity.publicKeyJwk,
+        fingerprint: identity.fingerprint,
+        capabilities: [
+          {
+            name: "verify_claim_bundle",
+            description: "Independently hash and countersign a claim bundle inside an opaque-origin sandboxed iframe.",
+            effect: "read",
+            inputSchema: {
+              type: "object",
+              properties: {
+                claim: { type: "string" },
+                manifestHash: { type: "string" },
+              },
+            },
+            allowedSlyDataFields: ["audit_scope"],
+          },
+        ],
+        issuedAt: new Date().toISOString(),
+      };
+
+      const signedCard = {
+        card,
+        algorithm: identity.algorithm,
+        signature: await signObj(identity, card),
+      };
+
+      function postToParent(envelope) {
+        window.parent.postMessage(envelope, "*");
+      }
+
+      window.addEventListener("message", async (event) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== "object") return;
+        if (msg.kind === "oaw.discover") {
+          postToParent({ kind: "oaw.announce", signedCard });
+          return;
+        }
+        if (msg.kind === "oaw.rpc.request") {
+          const req = msg.request;
+          if (!req || req.params?.targetAgentId !== card.id) return;
+          if (!req.params.nonce || seenNonces.has(req.params.nonce)) {
+            postToParent({
+              kind: "oaw.rpc.response",
+              response: {
+                jsonrpc: "2.0",
+                id: req.id,
+                error: { code: "REPLAY_DETECTED", message: "Duplicate or missing nonce in iframe peer." },
+              },
+            });
+            return;
+          }
+          seenNonces.add(req.params.nonce);
+
+          const rawSly = req.params.slyData || {};
+          const forwarded = {};
+          const redacted = [];
+          for (const [k, v] of Object.entries(rawSly)) {
+            if (k === "audit_scope") forwarded[k] = v;
+            else redacted.push(k);
+          }
+
+          const claim = String(req.params.arguments?.claim ?? "MVP Profile 0.3 verification");
+          const manifestHash = String(req.params.arguments?.manifestHash ?? "none");
+          const output = {
+            countersigned: true,
+            sandboxOrigin: card.origin,
+            claimDigest: await sha256Hex(`${claim}::${manifestHash}`),
+            receivedSlyData: Object.keys(forwarded),
+            redactedSlyData: redacted,
+            verifiedAt: new Date().toISOString(),
+          };
+          const body = {
+            receiptId: `rcpt_ifr_${toBase64Url(crypto.getRandomValues(new Uint8Array(6)))}`,
+            taskId: req.id,
+            agentId: card.id,
+            agentName: card.name,
+            capability: req.params.capability,
+            effect: "read",
+            callerOrigin: req.params.callerOrigin,
+            callerAgentId: req.params.callerAgentId,
+            inputHash: await sha256Hex(canonicalJson({ args: req.params.arguments, slyData: forwarded })),
+            outputHash: await sha256Hex(canonicalJson(output)),
+            slyDataForwarded: Object.keys(forwarded),
+            slyDataRedacted: redacted,
+            consentDecision: "auto-read",
+            status: "succeeded",
+            executedAt: new Date().toISOString(),
+            signerFingerprint: identity.fingerprint,
+          };
+          const receipt = {
+            body,
+            algorithm: identity.algorithm,
+            signature: await signObj(identity, body),
+            publicKeyJwk: identity.publicKeyJwk,
+          };
+          postToParent({
+            kind: "oaw.rpc.response",
+            response: { jsonrpc: "2.0", id: req.id, result: { output, receipt } },
+          });
+        }
+      });
+
+      postToParent({ kind: "oaw.announce", signedCard });
+    </script>
+  </body>
+</html>
